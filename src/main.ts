@@ -29,6 +29,12 @@ const read = (key: string) => { try { return localStorage.getItem('knot:' + key)
 const write = (key: string, value: string) => { try { localStorage.setItem('knot:' + key, value) } catch { /* private mode */ } }
 let handsFree = read('handsfree') === '1'
 let slow = read('slow') === '1'
+let memory = read('memory') === '1'
+/** From memory: this step waits, not yet shown */
+let covered = false
+let asked = 0
+/** Hands-free: milliseconds to think before the move is shown */
+const THINK = 8000
 const SLOW = 0.6
 let height: number | null = HEIGHTS.find((h) => String(h) === read('height')) ?? null
 const saved = read('lang')
@@ -55,7 +61,7 @@ function say(text: string): void {
 const list = $('list')
 const row = (attrs: string, art: string) => `<button ${attrs}>${art}<span><b></b><small></small></span><svg viewBox="0 0 24 24" role="img"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>`
 function buildList(): void {
-  let html = row('id="review" hidden', '<i class="tag" aria-hidden="true">↻</i>') + row('id="which"', '<i class="tag" aria-hidden="true">?</i>') + row('id="hands"', '<i class="switch"></i>') + row('id="slow"', '<i class="switch"></i>'), group = ''
+  let html = row('id="review" hidden', '<i class="tag" aria-hidden="true">↻</i>') + row('id="which"', '<i class="tag" aria-hidden="true">?</i>') + row('id="hands"', '<i class="switch"></i>') + row('id="slow"', '<i class="switch"></i>') + row('id="memory"', '<i class="switch"></i>'), group = ''
   for (const g of guides) {
     if (g.group !== group) html += `<h2 data-group="${group = g.group}"></h2>` + (group === 'Ties' ? row('id="height"', '<i class="tag" aria-hidden="true">cm</i>') : '')
     html += row(`data-id="${g.id}"`, `<canvas width="144" height="144"></canvas>`)
@@ -70,6 +76,7 @@ function buildList(): void {
     else if (b?.id === 'height') setHeight(1)
     else if (b?.id === 'hands') { handsFree = !handsFree; write('handsfree', handsFree ? '1' : '0'); showHands(); say(words.handsSaid) }
     else if (b?.id === 'slow') { slow = !slow; write('slow', slow ? '1' : '0'); showHands() }
+    else if (b?.id === 'memory') { memory = !memory; write('memory', memory ? '1' : '0'); showHands() }
     else if (b?.id === 'lang') { const to: Lang = lang === 'tr' ? 'en' : 'tr'; write('lang', to); setLang(to, guides); label() }
   })
   list.addEventListener('focusin', (e) => (e.target as Element).scrollIntoView({ block: 'center', behavior: 'smooth' }))
@@ -95,6 +102,7 @@ function label(): void {
   $('height').querySelector('b')!.textContent = words.height
   $('hands').querySelector('b')!.textContent = words.hands
   $('slow').querySelector('b')!.textContent = words.slow
+  $('memory').querySelector('b')!.textContent = words.memory
   $('all').textContent = words.all
   $('prev').textContent = words.back
   setPlaying(playing)
@@ -116,11 +124,13 @@ function showLearned(): void {
   $('done').textContent = done ? words.count(done, guides.length) : ''
 }
 function showHands(): void {
-  const b = $('hands'), s = $('slow')
+  const b = $('hands'), s = $('slow'), m = $('memory')
   b.setAttribute('aria-pressed', String(handsFree))
   b.querySelector('small')!.textContent = handsFree ? words.handsOn : words.handsOff
   s.setAttribute('aria-pressed', String(slow))
   s.querySelector('small')!.textContent = slow ? words.slowOn : words.slowOff
+  m.setAttribute('aria-pressed', String(memory))
+  m.querySelector('small')!.textContent = memory ? words.memoryOn : words.memoryOff
   $('height').querySelector('small')!.textContent = height ? words.heightOn(height, Math.round(height / 2.54)) : words.heightOff
 }
 function setHeight(by: 1 | -1): void {
@@ -184,28 +194,40 @@ const progress = $('progress')
 function show(): void {
   if (!guide) return
   const s = guide.steps[step]
-  $('title').textContent = s.title
-  const detail = fill(s.detail, s.hang, height)
+  const title = covered ? words.recall : s.title
+  $('title').textContent = title
+  const detail = covered ? words.recallDetail : fill(s.detail, s.hang, height)
   $('detail').textContent = detail
   $('count').textContent = words.of(step + 1, guide.steps.length)
   progress.querySelectorAll('li').forEach((li, i) => { li.className = i === step ? 'now' : i < step ? 'done' : '' })
   $('name').textContent = guide.name
-  $('next').textContent = step === guide.steps.length - 1 ? words.again : words.next
-  say(`${s.title}. ${detail}`)
+  $('next').textContent = covered ? words.reveal : step === guide.steps.length - 1 ? words.again : words.next
+  say(`${title}${covered ? '' : '.'} ${detail}`)
+}
+/** Enough thinking: play the move that was asked for. */
+function uncover(): void {
+  covered = false
+  setPlaying(true)
+  show()
 }
 function go(to: number): void {
   if (!guide) return
   step = (to + guide.steps.length) % guide.steps.length
   clock = loops = 0
-  setPlaying(true)
+  asked = performance.now()
+  // The first step only shows how the tie or the rope lies, so there is nothing to remember yet.
+  covered = memory && step > 0
+  setPlaying(!covered)
   show()
 }
-const next = () => go(step + 1)
+const next = () => covered ? uncover() : go(step + 1)
 const back = () => { if (step > 0) go(step - 1); else clock = 0 }
 function setPlaying(on: boolean): void {
+  if (on && covered) return uncover()
   playing = on
   if (on && guide && clock >= HOLD_BEFORE + guide.steps[step].seconds + HOLD_AFTER) clock = 0
-  $('play').textContent = on ? words.pause : words.play
+  $('play').textContent = covered ? words.reveal : on ? words.pause : words.play
+  document.body.classList.toggle('covered', covered)
   document.body.classList.toggle('still', !on)
 }
 
@@ -271,6 +293,7 @@ function frame(now: number): void {
   last = now
   const s = guide.steps[step], total = HOLD_BEFORE + s.seconds + HOLD_AFTER
   if (playing) clock += dt * (slow ? SLOW : 1)
+  else if (covered && handsFree && now - asked > THINK) uncover()
   if (clock >= total) {
     if (step === guide.steps.length - 1 && !finished) {
       finished = true
@@ -289,7 +312,8 @@ function frame(now: number): void {
   cam = [cam[0] + (s.camera[0] - cam[0]) * k, cam[1] + (s.camera[1] - cam[1]) * k]
   turned += (turn - turned) * (frozen === null ? 1 - Math.exp(-dt * 7) : 1)
   const yaw = params.has('yaw') ? Number(params.get('yaw')) : turned - 0.16 + (calm.matches ? 0 : 0.1 * Math.sin(now / 2600))
-  draw(renderer, s.scene(t), cam, yaw)
+  // The arrow would give the answer away.
+  draw(renderer, covered ? { ...s.scene(0), arrow: undefined } : s.scene(t), cam, yaw)
   if (frozen === null) schedule()
 }
 function schedule(): void {
