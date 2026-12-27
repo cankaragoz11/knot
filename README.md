@@ -18,7 +18,13 @@ Knot is a small web app for the 600×600 display of Meta Ray-Ban Display glasses
 
 ## Lessons
 
-![Four lessons: half Windsor, four-in-hand, bow tie and bowline](docs/preview.png)
+![A lesson step by step: half Windsor, four-in-hand, bow tie and bowline](docs/preview.png)
+
+Every lesson, finished:
+
+![The finished knot of all 19 lessons: ten ties and nine rope knots](docs/gallery.png)
+
+A dark band around the neck means the tie starts inside out, seam side up.
 
 | Ties | Rope knots |
 | --- | --- |
@@ -60,7 +66,7 @@ npm run build    # static site in dist/
 
 Open a lesson directly with its id, for example `#bowline`.
 
-`node tools/record.cjs` records the demo from the dev server (needs `playwright-core`; set `PW` to its path and `CH` to a Chromium build).
+`node tools/record.cjs` records the demo from the dev server (needs `playwright-core`; set `PW` to its path and `CH` to a Chromium build). `node tools/gallery.cjs [en|tr]` redraws the picture of all lessons the same way.
 
 ## How it works
 

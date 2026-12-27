@@ -18,6 +18,12 @@ Knot, Meta Ray-Ban Display gözlüğün 600×600 ekranı için küçük bir web 
 
 ## Dersler
 
+Bütün derslerin bitmiş hâli:
+
+![19 dersin bitmiş düğümleri: on kravat ve dokuz ip düğümü](docs/gallery-tr.png)
+
+Boyundaki bant koyu görünüyorsa kravat ters, yani dikişi yukarı bakarak başlar.
+
 | Kravatlar | İp düğümleri |
 | --- | --- |
 | Basit düğüm (four-in-hand) | İzbarço (bowline) |
