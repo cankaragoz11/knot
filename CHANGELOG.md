@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **From memory** (a switch in the list): each step first asks "What comes next?" without the arrow. Make the move, then go on to see it and compare. With hands-free on, you get eight seconds to think.
+
 ## 0.3.0 - 2026-12-24
 
 - **Fixed: the Pratt lesson showed a different knot, the Nicky.** After the neck loop the wide end has to come back out on your left and then cross the front to your right. It went the other way. If you learned the Pratt here before, please watch it again.
